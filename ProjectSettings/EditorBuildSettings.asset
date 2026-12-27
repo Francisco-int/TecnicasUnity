@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Tecnicas/00_Menu/00_Menu.unity
+    guid: 2a296148c6708de44bd15b8ee5824b32
+  - enabled: 1
+    path: Assets/Tecnicas/01_Medir/01_Medir.unity
+    guid: c7fd690a06f572f4b99af48c3d530a26
+  - enabled: 1
+    path: Assets/Tecnicas/02_CachearReferencias/02_CachearReferencias.unity
+    guid: 647c2d4e3eb999940b2a9ce3d09e807f
+  - enabled: 1
+    path: Assets/Tecnicas/03_ObjectPooling/03_ObjectPooling.unity
+    guid: 29f59050196289d42a0a4aad332ee21c
+  - enabled: 1
+    path: Assets/Tecnicas/04_Singleton/04_Singleton.unity
+    guid: 071560dd9d4554841b5d57a2d138e62c
+  - enabled: 1
+    path: Assets/Tecnicas/05_Observer/05_Observer.unity
+    guid: ef549abb092ff0644af7b6fec8f5efab
+  - enabled: 1
+    path: Assets/Tecnicas/06_StateMachine/06_StateMachine.unity
+    guid: dd99776f091b80a4e96bef0aade6ac3d
+  m_configObjects:
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
