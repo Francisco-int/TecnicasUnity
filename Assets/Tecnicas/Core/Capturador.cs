@@ -81,15 +81,31 @@ namespace Tecnicas
             var tecnica = FindAnyObjectByType<TechniqueBase>();
             if (tecnica == null || Grabando) yield break;
 
-            tecnica.CambiarModo(false);
-            yield return new WaitForSecondsRealtime(1f); // deja que la escena se acomode
+            yield return EsperarFluidez();
             Grabar("video_comparacion");
+            tecnica.CambiarModo(true);  // ida y vuelta: así el modo MALO también empieza de cero
+            tecnica.CambiarModo(false);
             yield return new WaitForSecondsRealtime(SegundosPorModo);
             yield return Foto("foto_modo_malo");
             tecnica.CambiarModo(true);
             yield return new WaitForSecondsRealtime(SegundosPorModo);
             yield return Foto("foto_modo_bueno");
             Detener();
+        }
+
+        /// <summary>
+        /// Al entrar en Play el Editor se traba unos segundos. Si se grabara eso, el primer modo
+        /// parecería más lento de lo que es. Espera 1 segundo seguido sin trabas (20 s como mucho).
+        /// </summary>
+        static IEnumerator EsperarFluidez()
+        {
+            float limite = Time.realtimeSinceStartup + 20f;
+            float fluido = 0;
+            while (fluido < 1f && Time.realtimeSinceStartup < limite)
+            {
+                yield return null;
+                fluido = Time.unscaledDeltaTime < 0.1f ? fluido + Time.unscaledDeltaTime : 0;
+            }
         }
 
         public void SacarFoto(string nombre) => StartCoroutine(Foto(nombre));

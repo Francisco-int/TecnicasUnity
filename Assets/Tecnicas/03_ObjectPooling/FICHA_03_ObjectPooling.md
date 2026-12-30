@@ -1,38 +1,44 @@
 # 03 · Object Pooling
 
 ## Qué es
-Reutilizar objetos en lugar de crearlos y destruirlos. Los que no se usan quedan apagados en una "reserva" (*pool*), listos para volver.
+Crear un grupo de objetos iguales **una sola vez** y después prenderlos y apagarlos, en lugar de crearlos y destruirlos todo el tiempo.
 
 ## Qué problema resuelve
-`Instantiate` y `Destroy` son caros: reservan memoria, preparan componentes y después hay que limpiar todo. Con balas, enemigos o efectos, eso pasa cientos de veces por segundo y puede causar tirones.
+`Instantiate` y `Destroy` son caros. Con pocas balas no se nota, pero con cientos de balas, enemigos o efectos por segundo puede causar tirones.
 
 ## Cómo funciona
-| Paso | Modo MALO | Modo BUENO |
+| Paso | Sin pool (MALO) | Con pool (BUENO) |
 |---|---|---|
-| Necesito un cubo | `Instantiate(molde)` | `pool.Get()`: prende uno apagado, o crea si no hay |
-| Ya no lo necesito | `Destroy(cubo)` | `pool.Release(cubo)`: lo apaga y lo guarda |
-
-`ObjectPool<T>` ya viene con Unity, en `UnityEngine.Pool`.
+| Al empezar | nada | crear 10 balas apagadas |
+| Disparar | `Instantiate`: una bala nueva | `SetActive(true)`: una que estaba apagada |
+| La bala termina | `Destroy` | `SetActive(false)`: queda lista para otro disparo |
 
 ## Cómo probarlo
 1. Abrí `03_ObjectPooling` (está en esta carpeta) y dale Play.
-2. En **modo MALO**, mirá cómo "Creados con Instantiate" sube sin parar.
-3. Apretá **Espacio**. En **modo BUENO** sube hasta que hay suficientes cubos y se frena.
-4. Compará "Costo de la técnica" y apretá **M** para ver el costo por cubo en la Consola.
+2. En **modo MALO**, mirá los números de las balas: suben sin parar, porque cada una es nueva.
+3. Apretá **Espacio**. En **modo BUENO** se repiten del 1 al 10: son siempre las mismas.
+
+El ejemplo dispara poco para que se entienda a simple vista. Con tan pocas balas, el rendimiento es casi igual en los dos modos.
+
+## ¿Y si no queda ninguna libre?
+Hay que decidirlo. Este ejemplo crea una más y la suma al pool. También se puede no disparar, o reutilizar la bala más vieja.
 
 ## Cuándo usarla
-Objetos que aparecen y desaparecen seguido: balas, enemigos en oleadas, partículas propias, números de daño, sonidos.
+Objetos que aparecen y desaparecen seguido: balas, enemigos en oleadas, efectos, números de daño, sonidos.
 
 ## Cuándo NO
 - Objetos que se crean una vez o muy de vez en cuando: agregás código sin ganar nada.
-- Cuando la reserva es mucho más grande de lo que usás: los objetos apagados también ocupan memoria.
+- Un pool mucho más grande de lo que usás: los objetos apagados también ocupan memoria.
 
 ## El error típico
-El objeto vuelve **como quedó**. Si una bala guardaba velocidad o un enemigo tenía 0 de vida, hay que resetearlo al sacarlo del pool.
+El objeto vuelve **como quedó**. Por eso `Bala.Salir` resetea la posición y el tiempo.
+
+## Para más adelante
+Unity ya trae un pool hecho: `ObjectPool<T>`, en `UnityEngine.Pool`. Hace lo mismo que este ejemplo.
 
 ## Preguntas para saber si lo entendiste
-1. ¿Por qué en modo BUENO el contador de creados sube al principio y después se frena?
+1. ¿Por qué en modo BUENO los números se repiten?
 2. Un enemigo sale del pool y muere al instante. ¿Qué se olvidó el programador?
-3. ¿Qué pasa si llamás a `Release` y seguís usando ese objeto desde otra variable?
+3. ¿Qué pasa si se disparan 15 balas a la vez y el pool tiene 10?
 
-**Prueba final:** borrá `CrearPool`, `Obtener` y `Soltar` y escribilos de nuevo de memoria.
+**Prueba final:** borrá `CrearPool` y `SacarDelPool` y escribilos de nuevo de memoria.

@@ -70,11 +70,12 @@ namespace Tecnicas
             {
                 string color = _tecnica.modoBueno ? "#7CFC9A" : "#FF8A80";
                 texto += $"<b>{_tecnica.Titulo}</b>   —   <color={color}><b>Modo {_tecnica.NombreModo}</b></color>\n";
-                if (_costoTecnica.Valid)
+                if (_costoTecnica.Valid && _tecnica.MostrarRendimiento)
                     texto += $"<b>Costo de la técnica: {_msTecnica:0.00} ms</b>   |   ";
             }
-            texto += $"Basura por frame: {kb:0.0} KB\n" +
-                     $"Total: {_msSuavizado:0.00} ms/frame ({fps:0} FPS)   |   Memoria GC: {mb} MB\n";
+            if (_tecnica == null || _tecnica.MostrarRendimiento)
+                texto += $"Basura por frame: {kb:0.0} KB\n" +
+                         $"Total: {_msSuavizado:0.00} ms/frame ({fps:0} FPS)   |   Memoria GC: {mb} MB\n";
 
             if (_tecnica != null)
                 texto += $"\n{_tecnica.Explicacion}\n\nEspacio = cambiar modo   |   Esc = menú";

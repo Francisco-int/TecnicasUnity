@@ -30,6 +30,21 @@ namespace Tecnicas
             rend.sharedMaterial = material;
         }
 
+        /// <summary>Pone un texto delante de un objeto, mirando a la cámara.</summary>
+        public static void Escribir(Transform padre, string texto)
+        {
+            var letras = new GameObject("Texto").AddComponent<TextMesh>();
+            letras.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            letras.GetComponent<MeshRenderer>().sharedMaterial = letras.font.material;
+            letras.text = texto;
+            letras.fontSize = 60;
+            letras.characterSize = 0.08f;
+            letras.anchor = TextAnchor.MiddleCenter;
+            letras.color = Color.black;
+            letras.transform.SetParent(padre, false);
+            letras.transform.localPosition = Vector3.back * 0.6f;
+        }
+
         public static void UbicarCamara(Vector3 posicion, Vector3 mirarA)
         {
             Camera.main.transform.position = posicion;

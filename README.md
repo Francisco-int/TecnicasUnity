@@ -10,7 +10,7 @@ Cada escena tiene dos modos que se alternan con **Espacio**: **MALO** (el proble
 |---|---|---|
 | 01 | [Medir antes de optimizar](Assets/Tecnicas/01_Medir/FICHA_01_Medir.md) | `Stopwatch`, `ProfilerMarker` y basura por frame |
 | 02 | [Cachear referencias](Assets/Tecnicas/02_CachearReferencias/FICHA_02_CachearReferencias.md) | Costo de `Find`, `Camera.main` y `GetComponent` en `Update` |
-| 03 | [Object Pooling](Assets/Tecnicas/03_ObjectPooling/FICHA_03_ObjectPooling.md) | `Instantiate`/`Destroy` contra `ObjectPool<T>` |
+| 03 | [Object Pooling](Assets/Tecnicas/03_ObjectPooling/FICHA_03_ObjectPooling.md) | Un cañón: balas nuevas en cada disparo contra 10 balas que se reutilizan |
 | 04 | [Singleton](Assets/Tecnicas/04_Singleton/FICHA_04_Singleton.md) | Instancia única que sobrevive a la recarga de escena |
 | 05 | [Observer](Assets/Tecnicas/05_Observer/FICHA_05_Observer.md) | Preguntar en cada frame contra avisar con `event` |
 | 06 | [State Machine](Assets/Tecnicas/06_StateMachine/FICHA_06_StateMachine.md) | `bool` sueltos contra estados como clases |
@@ -34,7 +34,7 @@ Assets/Tecnicas/
 | Tecla | Acción |
 |---|---|
 | Espacio | Cambiar entre modo MALO y BUENO |
-| M | Medir con `Stopwatch` (técnicas 01, 02 y 03) |
+| M | Medir con `Stopwatch` (técnicas 01 y 02) |
 | F9 / F10 | Sacar foto / grabar video (solo en el Editor) |
 | Esc | Volver al menú |
 

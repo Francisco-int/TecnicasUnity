@@ -351,8 +351,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Tecnicas.T03_ObjectPooling
   modoBueno: 0
-  cubosPorSegundo: 1500
-  segundosDeVida: 1
+  balasEnElPool: 10
+  segundosEntreDisparos: 0.2
 --- !u!4 &1579402638
 Transform:
   m_ObjectHideFlags: 0

@@ -16,6 +16,9 @@ namespace Tecnicas
         /// <summary>Nombre del ProfilerMarker de la técnica: el contador muestra cuántos ms cuesta.</summary>
         public virtual string Marcador => null;
 
+        /// <summary>false = no mostrar ms ni memoria, para técnicas donde esos números distraen.</summary>
+        public virtual bool MostrarRendimiento => true;
+
         [Tooltip("false = modo MALO, true = modo BUENO")]
         public bool modoBueno;
 

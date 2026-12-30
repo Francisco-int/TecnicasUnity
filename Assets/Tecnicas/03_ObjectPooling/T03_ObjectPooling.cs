@@ -1,9 +1,5 @@
 using System.Collections.Generic;
-using System.Diagnostics;            // Stopwatch
-using Unity.Profiling;
 using UnityEngine;
-using UnityEngine.Pool;              // ObjectPool<T>, viene con Unity
-using Debug = UnityEngine.Debug;
 
 namespace Tecnicas
 {
@@ -11,171 +7,101 @@ namespace Tecnicas
     /// TÉCNICA 03 — OBJECT POOLING
     ///
     /// GUÍA
-    /// Propósito: evitar crear y destruir objetos todo el tiempo (balas, enemigos, efectos).
-    /// Idea: es como los vasos de un bar. No se compra un vaso por cliente y se tira:
-    ///       se usa, se lava y vuelve al estante.
+    /// Idea: crear un grupo de objetos iguales UNA vez, y después prenderlos y apagarlos
+    ///       en lugar de crearlos y destruirlos todo el tiempo.
+    /// Por qué: Instantiate y Destroy son caros. Prender y apagar es más barato.
     ///
-    /// Cómo funciona ObjectPool:
-    ///   1) Get():     te da un objeto apagado que ya existe. Si no queda ninguno, crea uno.
-    ///   2) Release(): lo apaga y lo guarda para la próxima. No lo destruye.
+    /// Qué mirar: un cañón dispara balas numeradas.
+    ///   MODO MALO:  cada disparo crea una bala nueva. Los números suben sin parar: 21, 22, 23...
+    ///   MODO BUENO: hay 10 balas y siempre son las mismas. Los números se repiten: 9, 10, 1, 2...
     ///
-    /// Qué mirar: la fuente lanza 1500 cubos por segundo y cada uno vive 1 segundo.
-    ///   MODO MALO:  "Creados con Instantiate" sube sin parar.
-    ///   MODO BUENO: sube hasta unos 1500 y se queda quieto, porque los cubos se reciclan.
+    /// Los tres pasos:
+    ///   1) CrearPool():     crea las 10 balas, apagadas.
+    ///   2) SacarDelPool():  busca una apagada para usarla.
+    ///   3) Bala.Terminar(): la apaga, y así queda libre para otro disparo.
     ///
-    /// Cuidado: un objeto reciclado vuelve COMO QUEDÓ. Hay que resetear lo que haya cambiado
-    /// (posición, vida, velocidad). Olvidarse de eso es el bug típico del pooling.
+    /// Unity ya trae uno hecho (ObjectPool, en UnityEngine.Pool). Acá está a mano para entenderlo.
     /// </summary>
     public class T03_ObjectPooling : TechniqueBase
     {
         public override string Titulo => "03 · Object Pooling";
-        public override string Marcador => "T03.CrearYSoltar";
-        public override string Explicacion =>
-            $"Creados con Instantiate: {_creados}   |   Cubos en pantalla: {_vivos.Count}\n" +
-            "En modo BUENO el primer número deja de subir: los cubos se reciclan.\n" +
-            "Apretá M para comparar el costo de los dos caminos (sale en la Consola).";
+        public override bool MostrarRendimiento => false; // acá se cuentan balas, no milisegundos
+        public override string Explicacion => $"Balas creadas: <b>{_creadas}</b>";
 
-        struct Cubo
-        {
-            public GameObject objeto;
-            public Vector3 velocidad;
-            public float muereEn;
-        }
+        [SerializeField] int balasEnElPool = 10;
+        [SerializeField] float segundosEntreDisparos = 0.2f;
 
-        static readonly ProfilerMarker s_marcador = new ProfilerMarker("T03.CrearYSoltar");
-
-        [SerializeField] float cubosPorSegundo = 1500f;
-        [SerializeField] float segundosDeVida = 1f;
-
-        GameObject _molde;
-        ObjectPool<GameObject> _pool;
-        readonly List<Cubo> _vivos = new List<Cubo>();
-        float _pendientes;
-        int _creados;
+        readonly List<Bala> _pool = new List<Bala>();
+        float _proximoDisparo;
+        int _creadas;
 
         void Start()
         {
-            _molde = Pintura.Crear(PrimitiveType.Cube, "Molde", Vector3.zero, Vector3.one * 0.25f, new Color(1f, 0.6f, 0.2f));
-            _molde.SetActive(false);
-            CrearPool();
-            Pintura.UbicarCamara(new Vector3(0, 4, -13), new Vector3(0, 3, 0));
+            Pintura.Crear(PrimitiveType.Cube, "Cañón", new Vector3(-7.5f, 0, 0), new Vector3(2f, 1.3f, 1.3f), Color.gray);
+            Pintura.UbicarCamara(new Vector3(0, 0, -9), Vector3.zero);
+            Camera.main.orthographic = true; // vista plana, como en 2D
+            Camera.main.orthographicSize = 4.7f;
+            Camera.main.clearFlags = CameraClearFlags.SolidColor;
+            Camera.main.backgroundColor = new Color(0.13f, 0.16f, 0.22f);
+            if (modoBueno) CrearPool();
         }
-
-        #region Captura: Crear el pool
-        void CrearPool()
-        {
-            _pool = new ObjectPool<GameObject>(
-                createFunc: Instanciar,                            // no hay ninguno libre: crear
-                actionOnGet: cubo => cubo.SetActive(true),         // sale del pool: prender
-                actionOnRelease: cubo => cubo.SetActive(false),    // vuelve al pool: apagar
-                actionOnDestroy: Destroy,                          // el pool se vacía o está lleno
-                defaultCapacity: 2000,
-                maxSize: 5000);
-        }
-
-        GameObject Instanciar()
-        {
-            _creados++;
-            return Instantiate(_molde);
-        }
-        #endregion
 
         protected override void Update()
         {
             base.Update(); // maneja la tecla Espacio
 
-            using (s_marcador.Auto())
+            _proximoDisparo -= Time.deltaTime;
+            if (_proximoDisparo > 0) return;
+            _proximoDisparo = segundosEntreDisparos;
+            Disparar();
+        }
+
+        void Disparar()
+        {
+            Bala bala = modoBueno ? SacarDelPool() : CrearBala();
+            bala.Salir(new Vector3(-6.5f, 0, 0), vuelveAlPool: modoBueno);
+        }
+
+        #region Captura: Object Pool
+        // 1) Crear todas las balas una sola vez, apagadas
+        void CrearPool()
+        {
+            for (int i = 0; i < balasEnElPool; i++)
             {
-                SoltarVencidos();
-                LanzarNuevos();
+                Bala bala = CrearBala();
+                bala.gameObject.SetActive(false);
+                _pool.Add(bala);
             }
-            Mover();
-
-            if (Teclas.Bajada(KeyCode.M)) Medir();
         }
 
-        #region Captura: Modo malo vs modo bueno
-        GameObject Obtener()
+        // 2) Para disparar, usar una que esté apagada
+        Bala SacarDelPool()
         {
-            if (modoBueno) return _pool.Get();   // reutiliza un cubo apagado
+            foreach (Bala bala in _pool)
+                if (!bala.gameObject.activeSelf) return bala;
 
-            GameObject nuevo = Instanciar();     // crea uno desde cero
-            nuevo.SetActive(true);
-            return nuevo;
-        }
-
-        void Soltar(GameObject cubo)
-        {
-            if (modoBueno) _pool.Release(cubo);  // lo guarda para después
-            else Destroy(cubo);                  // lo tira
+            Bala extra = CrearBala(); // no quedaba ninguna libre
+            _pool.Add(extra);
+            return extra;
         }
         #endregion
 
-        void LanzarNuevos()
+        Bala CrearBala()
         {
-            _pendientes += cubosPorSegundo * Mathf.Min(Time.deltaTime, 0.1f);
-            for (; _pendientes >= 1f; _pendientes--)
-            {
-                GameObject cubo = Obtener();
-                cubo.transform.position = Vector3.zero; // resetear lo que quedó de su vida anterior
-                _vivos.Add(new Cubo
-                {
-                    objeto = cubo,
-                    velocidad = new Vector3(Random.Range(-4f, 4f), Random.Range(8f, 12f), Random.Range(-2f, 2f)),
-                    muereEn = Time.time + segundosDeVida
-                });
-            }
-        }
-
-        void SoltarVencidos()
-        {
-            // De atrás para adelante: así se puede sacar elementos mientras se recorre.
-            for (int i = _vivos.Count - 1; i >= 0; i--)
-            {
-                if (Time.time < _vivos[i].muereEn) continue;
-                Soltar(_vivos[i].objeto);
-                _vivos[i] = _vivos[_vivos.Count - 1]; // el último ocupa su lugar: no hay que correr toda la lista
-                _vivos.RemoveAt(_vivos.Count - 1);
-            }
-        }
-
-        void Mover()
-        {
-            float dt = Time.deltaTime;
-            for (int i = 0; i < _vivos.Count; i++)
-            {
-                Cubo cubo = _vivos[i];
-                cubo.velocidad.y -= 9.8f * dt;
-                cubo.objeto.transform.position += cubo.velocidad * dt;
-                _vivos[i] = cubo; // Cubo es un struct: hay que volver a guardarlo
-            }
+            _creadas++;
+            GameObject esfera = Pintura.Crear(PrimitiveType.Sphere, $"Bala {_creadas}", Vector3.zero, Vector3.one * 1.2f, new Color(1f, 0.6f, 0.2f));
+            esfera.transform.SetParent(transform);
+            Pintura.Escribir(esfera.transform, _creadas.ToString());
+            return esfera.AddComponent<Bala>();
         }
 
         protected override void OnModoCambiado()
         {
-            // Empezar de cero, para que los dos modos se comparen en igualdad.
-            foreach (Cubo cubo in _vivos) Destroy(cubo.objeto);
-            _vivos.Clear();
+            // Empezar de cero para comparar los dos modos en igualdad.
+            foreach (Transform bala in transform) Destroy(bala.gameObject);
             _pool.Clear();
-            CrearPool();
-            _creados = 0;
-        }
-
-        void Medir()
-        {
-            const int repeticiones = 1000;
-            var cronometro = Stopwatch.StartNew();
-            for (int i = 0; i < repeticiones; i++) DestroyImmediate(Instantiate(_molde));
-            double crear = cronometro.Elapsed.TotalMilliseconds * 1000 / repeticiones;
-
-            using var pool = new ObjectPool<GameObject>(() => Instantiate(_molde), c => c.SetActive(true), c => c.SetActive(false), DestroyImmediate);
-            pool.Release(pool.Get()); // deja un cubo listo en el pool
-            cronometro.Restart();
-            for (int i = 0; i < repeticiones; i++) pool.Release(pool.Get());
-            double reciclar = cronometro.Elapsed.TotalMilliseconds * 1000 / repeticiones;
-
-            Debug.Log($"[T03] Promedio por cubo ({repeticiones} repeticiones): " +
-                      $"crear y destruir = {crear:0.00} µs   |   sacar y devolver al pool = {reciclar:0.00} µs");
+            _creadas = 0;
+            if (modoBueno) CrearPool();
         }
     }
 }
