@@ -7,53 +7,42 @@ namespace Tecnicas
     /// TÉCNICA 04 — SINGLETON
     ///
     /// GUÍA
-    /// Propósito: garantizar que exista UNA sola instancia de algo y poder llegar a ella
-    ///            desde cualquier script (puntaje, audio, guardado).
-    /// Idea: es como el presidente de un club. Hay uno solo, y si aparece otro diciendo
-    ///       que es presidente, no se lo acepta.
+    /// Un Singleton son DOS ideas juntas:
+    ///   1) Acceso fácil: se llega desde cualquier script con GameManager.Instancia.
+    ///   2) Uno solo:     si aparece otro, se destruye.
+    /// Si falta la segunda, es una referencia global y no un Singleton.
     ///
-    /// Cómo funciona (mirá PuntajeSingleton.cs):
-    ///   1) "static Instancia": pertenece a la clase, no a un objeto. Por eso se accede de cualquier lado.
-    ///   2) En Awake: si ya hay una instancia, la copia nueva se destruye.
-    ///   3) DontDestroyOnLoad: el objeto no se borra al cambiar de escena.
+    /// Para aprender la técnica alcanza con leer GameManager.cs y GameManagerMalo.cs.
+    /// Este script solo arma la escena: suma puntos y cada tanto crea otro manager.
     ///
-    /// Qué mirar: cada 2 segundos simulamos "volver a cargar la escena", que trae otra copia del
-    /// administrador de puntaje. La torre amarilla muestra los puntos.
-    ///   MODO MALO:  se acumulan cubos rojos (copias) y la torre vuelve a cero.
-    ///   MODO BUENO: queda un solo cubo verde y la torre sigue creciendo.
-    ///
-    /// Cuidado: es una variable global. Si todo es Singleton, todo depende de todo y es difícil de probar.
+    /// Qué mirar: el cubo naranja es el que está en "Instancia". El número son sus puntos.
+    ///   MODO MALO:  llega otro manager y reemplaza al anterior. Los puntos arrancan de cero.
+    ///   MODO BUENO: llega otro manager y se destruye solo. Los puntos siguen subiendo.
     /// </summary>
     public class T04_Singleton : TechniqueBase
     {
         const float SegundosEntrePuntos = 0.2f;
-        const float SegundosEntreCargas = 2f;
-        const float AlturaPorPunto = 0.1f;
+        const float SegundosEntreManagers = 1.6f;
+        const int LugaresEnPantalla = 5;
+
+        static readonly Color s_naranja = new Color(1f, 0.6f, 0.2f);
+        static readonly Color s_gris = new Color(0.45f, 0.45f, 0.45f);
 
         public override string Titulo => "04 · Singleton";
-        public override string Explicacion =>
-            $"Puntos: {Puntos}   |   Administradores vivos: {ContarVivos()}   |   Cargas de escena: {_cargas}\n" +
-            "Cada 2 segundos se 'recarga la escena' y aparece otra copia del administrador.\n" +
-            "En modo MALO la copia borra tus puntos. En modo BUENO se destruye sola.";
+        public override bool MostrarRendimiento => false;
+        public override string Explicacion => $"Managers que llegaron: <b>{_llegaron}</b>";
 
-        readonly List<GameObject> _administradores = new List<GameObject>();
-        Transform _torre;
-        float _proximoPunto, _proximaCarga;
-        int _cargas;
-
-        int Puntos
-        {
-            get
-            {
-                if (modoBueno) return PuntajeSingleton.Instancia != null ? PuntajeSingleton.Instancia.Puntos : 0;
-                return PuntajeSinProteger.Instancia != null ? PuntajeSinProteger.Instancia.puntos : 0;
-            }
-        }
+        readonly List<GameObject> _objetos = new List<GameObject>();
+        float _proximoPunto, _proximoManager;
+        int _llegaron;
 
         void Start()
         {
-            _torre = Pintura.Crear(PrimitiveType.Cube, "Torre de puntos", Vector3.zero, Vector3.one, new Color(1f, 0.85f, 0.2f)).transform;
-            Pintura.UbicarCamara(new Vector3(0, 5, -15), new Vector3(0, 3, 0));
+            Pintura.UbicarCamara(new Vector3(0, 0, -9), Vector3.zero);
+            Camera.main.orthographic = true;
+            Camera.main.orthographicSize = 4.7f;
+            Camera.main.clearFlags = CameraClearFlags.SolidColor;
+            Camera.main.backgroundColor = new Color(0.13f, 0.16f, 0.22f);
             Reiniciar();
         }
 
@@ -61,63 +50,92 @@ namespace Tecnicas
         {
             base.Update(); // maneja la tecla Espacio
 
-            if (Time.time >= _proximaCarga) SimularCargaDeEscena();
-            if (Time.time >= _proximoPunto) SumarPunto();
+            _proximoPunto -= Time.deltaTime;
+            if (_proximoPunto <= 0) SumarPunto();
 
-            float altura = Mathf.Max(0.05f, Puntos * AlturaPorPunto);
-            _torre.localScale = new Vector3(1.5f, altura, 1.5f);
-            _torre.position = new Vector3(4f, altura / 2f, 0);
+            _proximoManager -= Time.deltaTime;
+            if (_proximoManager <= 0)
+            {
+                if (_llegaron == LugaresEnPantalla) Reiniciar(); // no entran más: empezar de nuevo
+                else LlegaUnManager();
+            }
+            Dibujar();
         }
 
         void SumarPunto()
         {
-            _proximoPunto = Time.time + SegundosEntrePuntos;
-            // Desde cualquier script, sin buscar nada: eso es lo cómodo del Singleton.
-            if (modoBueno) PuntajeSingleton.Instancia.Sumar(1);
-            else PuntajeSinProteger.Instancia.puntos++;
+            _proximoPunto = SegundosEntrePuntos;
+            if (modoBueno) GameManager.Instancia.puntos++;
+            else GameManagerMalo.Instancia.puntos++;
         }
 
-        void SimularCargaDeEscena()
+        // En un juego real, el segundo manager suele aparecer al volver a cargar una escena.
+        void LlegaUnManager()
         {
-            _proximaCarga = Time.time + SegundosEntreCargas;
-            _cargas++;
+            _proximoManager = SegundosEntreManagers;
+            var lugar = new Vector3(-6f + _llegaron * 3f, 0, 0);
+            _llegaron++;
 
-            // En un juego real, esta copia viene dentro de la escena que se vuelve a cargar.
-            int lugar = _administradores.Count;
-            var posicion = new Vector3(-7f + lugar % 6 * 1.4f, 0.5f + lugar / 6 * 1.4f, 0);
-            Color color = modoBueno ? new Color(0.3f, 0.9f, 0.4f) : new Color(0.95f, 0.3f, 0.3f);
-            GameObject copia = Pintura.Crear(PrimitiveType.Cube, "Administrador de puntaje", posicion, Vector3.one, color);
+            GameObject cubo = Pintura.Crear(PrimitiveType.Cube, $"Manager {_llegaron}", lugar, Vector3.one * 2f, s_gris);
+            Pintura.Escribir(cubo.transform, "0");
+            _objetos.Add(cubo);
 
-            if (modoBueno) copia.AddComponent<PuntajeSingleton>();
-            else copia.AddComponent<PuntajeSinProteger>();
-            _administradores.Add(copia);
+            if (modoBueno) cubo.AddComponent<GameManager>();
+            else cubo.AddComponent<GameManagerMalo>();
+
+            if (modoBueno && _llegaron > 1) AnotarDestruido(lugar);
         }
 
-        int ContarVivos()
+        // ---- De acá para abajo es solo dibujo: no hace falta leerlo ----
+
+        void Dibujar()
         {
-            _administradores.RemoveAll(a => a == null); // las copias rechazadas ya se destruyeron
-            return _administradores.Count;
+            foreach (GameObject objeto in _objetos)
+            {
+                if (objeto == null) continue;
+                if (objeto.TryGetComponent(out GameManager bueno))
+                    Mostrar(objeto, bueno.puntos, bueno == GameManager.Instancia);
+                else if (objeto.TryGetComponent(out GameManagerMalo malo))
+                    Mostrar(objeto, malo.puntos, malo == GameManagerMalo.Instancia);
+            }
+        }
+
+        static void Mostrar(GameObject cubo, int puntos, bool esLaInstancia)
+        {
+            cubo.GetComponentInChildren<TextMesh>().text = puntos.ToString();
+            Pintura.Pintar(cubo.GetComponent<Renderer>(), esLaInstancia ? s_naranja : s_gris);
+        }
+
+        void AnotarDestruido(Vector3 lugar)
+        {
+            var cartel = new GameObject("Cartel");
+            cartel.transform.position = lugar;
+            Pintura.Escribir(cartel.transform, "se\ndestruyó");
+            var letras = cartel.GetComponentInChildren<TextMesh>();
+            letras.color = new Color(1f, 0.5f, 0.5f);
+            letras.alignment = TextAlignment.Center;
+            _objetos.Add(cartel);
         }
 
         protected override void OnModoCambiado() => Reiniciar();
 
+        void OnDestroy() => Borrar();
+
         void Reiniciar()
         {
-            BorrarAdministradores();
-            _cargas = 0;
-            SimularCargaDeEscena();
-            _proximoPunto = Time.time + SegundosEntrePuntos;
+            Borrar();
+            _llegaron = 0;
+            _proximoPunto = SegundosEntrePuntos;
+            LlegaUnManager();
         }
 
-        void OnDestroy() => BorrarAdministradores();
-
-        void BorrarAdministradores()
+        void Borrar()
         {
-            // DestroyImmediate para que la instancia vieja ya no exista cuando se crea la nueva.
-            // En un juego se usa Destroy; acá solo sirve para reiniciar la demostración.
-            foreach (GameObject administrador in _administradores)
-                if (administrador != null) DestroyImmediate(administrador);
-            _administradores.Clear();
+            // DestroyImmediate: el manager viejo tiene que desaparecer ANTES de crear el nuevo.
+            // Es solo para reiniciar la demostración; en un juego se usa Destroy.
+            foreach (GameObject objeto in _objetos)
+                if (objeto != null) DestroyImmediate(objeto);
+            _objetos.Clear();
         }
     }
 }
