@@ -254,7 +254,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Tecnicas.T05_Observer
   modoBueno: 0
-  cantidadBarras: 1000
 --- !u!4 &507824332
 Transform:
   m_ObjectHideFlags: 0

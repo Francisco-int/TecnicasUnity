@@ -1,40 +1,40 @@
-# 05 · Observer (Observador)
+# 05 · Observer
 
 ## Qué es
-Un objeto **avisa** que algo pasó y otros **reaccionan**, sin que el primero sepa quiénes son. En C# se hace con `event`.
+Uno **avisa** que le pasó algo y reaccionan todos los que **se suscribieron**. El que avisa no sabe quién lo escucha.
+
+Es como un canal de YouTube: publica y avisa. No necesita saber quién sos.
 
 ## Qué problema resuelve
-- **Dependencias:** sin eventos, `Jugador` tendría que conocer la barra de vida, el sonido y los logros. Cada sistema nuevo obliga a tocar `Jugador`.
-- **Trabajo de más:** si cada barra pregunta "¿cambió la vida?" en cada frame, casi siempre la respuesta es no.
+Si el jugador llama directamente a la barra, al sonido y a la cámara, tenés que modificar `Jugador` cada vez que agregás o sacás algo. Con Observer no lo tocás.
 
 ## Cómo funciona
 | Paso | Código |
 |---|---|
-| Declarar el evento | `public event Action<int> VidaCambiada;` |
-| Suscribirse | `jugador.VidaCambiada += Mostrar;` |
-| Avisar | `VidaCambiada?.Invoke(Vida);` |
-| Desuscribirse | `jugador.VidaCambiada -= Mostrar;` |
+| El jugador tiene un aviso | `public event Action RecibioDaño;` |
+| El sistema se suscribe | `jugador.RecibioDaño += Reaccionar;` |
+| El jugador avisa | `RecibioDaño?.Invoke();` (`?.` = solo si hay alguien suscripto) |
+| El sistema se desuscribe | `jugador.RecibioDaño -= Reaccionar;` |
 
 ## Cómo probarlo
-1. Abrí `05_Observer` y dale Play. 1000 barras muestran la vida, que baja una vez por segundo.
-2. En **modo MALO** mirá "Llamadas por segundo": todas preguntan en cada frame.
-3. Apretá **Espacio**: en **modo BUENO** son unas 1000 por segundo, una por barra y por golpe.
-4. Abrí `Jugador.cs` y fijate que no nombra a las barras en ningún lado.
+1. Abrí `05_Observer` y dale Play. El cubo azul es el jugador; abajo llegan sistemas nuevos.
+2. En **modo MALO** solo se entera la barra: es la única que el jugador conoce.
+3. Apretá **Espacio**. En **modo BUENO** cada uno se suscribe al llegar y se entera de los golpes.
+4. Mirá los números: el que llegó último se enteró de menos golpes.
 
 ## Cuándo usarla
-Cuando varios sistemas reaccionan a lo mismo: daño, muerte, puntos, cambio de nivel, interfaz.
+Cuando varios sistemas distintos reaccionan a lo mismo: el jugador muere, sube de nivel o junta una moneda.
 
 ## Cuándo NO
-- Si el valor cambia en todos los frames, como una posición: el evento no ahorra nada.
-- Si hay un solo interesado y ya tenés la referencia: llamá al método directamente.
-- Cuando los eventos disparan otros eventos en cadena, seguir el código se vuelve difícil.
+- Cuando hay un solo receptor y siempre es el mismo: llamalo directo.
+- Cuando el orden importa: primero el escudo, después la vida, después la muerte. Llamá a los métodos uno abajo del otro.
 
-## El error típico
-Olvidarse del `-=`. El evento guarda una referencia: el objeto no se libera y se lo sigue llamando aunque ya se haya destruido. En un MonoBehaviour, usá `OnEnable` para suscribirte y `OnDisable` para desuscribirte.
+## Los errores típicos
+- **No desuscribirse.** El aviso sigue llamando a un objeto destruido. Por cada `+=` va un `-=`.
+- **Con Object Pooling,** el objeto se apaga y no se destruye: suscribirse en `OnEnable` y desuscribirse en `OnDisable`.
+- **Llegar tarde.** Los avisos no se guardan: al aparecer, primero leé cómo está todo y después suscribite.
 
 ## Preguntas para saber si lo entendiste
-1. Querés que suene algo cuando el jugador recibe daño. ¿Qué cambiás en `Jugador.cs`?
-2. ¿Para qué sirve el `?.` en `VidaCambiada?.Invoke(Vida)`?
-3. Destruís un enemigo que estaba suscripto y no se desuscribió. ¿Qué pasa en el próximo aviso?
-
-**Prueba final:** escribí de memoria `Jugador` y los métodos de suscripción de `BarraDeVida`.
+1. ¿Por qué el jugador no necesita conocer a los que lo escuchan?
+2. ¿Qué pasa si un objeto se destruye sin desuscribirse?
+3. Una barra aparece después del primer golpe y muestra la vida llena. ¿Por qué, y cómo se arregla?

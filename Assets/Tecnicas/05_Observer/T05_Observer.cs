@@ -1,109 +1,153 @@
 using System.Collections.Generic;
-using Unity.Profiling;
 using UnityEngine;
 
 namespace Tecnicas
 {
     /// <summary>
-    /// TÉCNICA 05 — OBSERVER (OBSERVADOR)
+    /// TÉCNICA 05 — OBSERVER
     ///
     /// GUÍA
-    /// Propósito: que un objeto avise "me pasó algo" y otros reaccionen, sin que se conozcan.
-    /// Idea: es como suscribirse a un canal. No entrás cada minuto a ver si hay video nuevo
-    ///       (modo MALO): te suscribís y te llega la notificación (modo BUENO).
+    /// Uno avisa "me pasó algo" y reaccionan todos los que se suscribieron.
+    /// El que avisa no sabe quién lo escucha.
+    /// Es como un canal de YouTube: publica un video y avisa; vos elegís suscribirte.
     ///
-    /// Cómo funciona:
-    ///   1) El Jugador declara un evento:      public event Action&lt;int&gt; VidaCambiada;
-    ///   2) Cada barra se suscribe:            jugador.VidaCambiada += Mostrar;
-    ///   3) Cuando recibe daño, el Jugador avisa: VidaCambiada?.Invoke(Vida);
-    ///   4) Al irse, la barra se desuscribe:   jugador.VidaCambiada -= Mostrar;
+    /// Para aprender la técnica alcanza con leer Jugador.cs, JugadorMalo.cs y Sistema.cs.
+    /// Este script solo arma la escena: pega golpes y va sumando sistemas nuevos.
     ///
-    /// Qué mirar: 1000 barras muestran la vida del jugador, que recibe daño una vez por segundo.
-    /// Se ve igual en los dos modos, pero compará "Llamadas por segundo".
+    /// Qué mirar: el cubo azul es el jugador. Abajo llegan sistemas nuevos. Se ponen naranjas
+    /// cuando se enteran del golpe, y el número cuenta cuántas veces se enteraron.
+    ///   MODO MALO:  solo se entera la barra, la única que el jugador conoce.
+    ///   MODO BUENO: cada uno se suscribe al llegar y se entera desde ese momento.
     ///
-    /// La ventaja más grande no es el rendimiento: el Jugador no menciona a las barras.
-    /// Podés sumar sonido o logros sin tocar Jugador.cs.
-    ///
-    /// Cuidado: si no te desuscribís, el evento sigue llamando a un objeto que ya no debería existir.
+    /// Cuidado: los avisos no se guardan. El que llega tarde se perdió los golpes anteriores.
     /// </summary>
     public class T05_Observer : TechniqueBase
     {
-        public override string Titulo => "05 · Observer (eventos)";
-        public override string Marcador => "T05.AvisarBarras";
-        public override string Explicacion =>
-            $"Vida del jugador: {_jugador.Vida}   |   Llamadas por segundo: {_llamadasPorSegundo:N0}\n" +
-            $"{cantidadBarras} barras muestran la vida, que cambia una vez por segundo.\n" +
-            "MALO: todas preguntan en cada frame. BUENO: esperan el aviso.";
+        const float SegundosEntreGolpes = 0.6f;
+        const float SegundosEntreSistemas = 1.2f;
+        const float SegundosEncendido = 0.3f;
 
-        static readonly ProfilerMarker s_marcador = new ProfilerMarker("T05.AvisarBarras");
+        static readonly string[] s_nombres = { "Barra", "Sonido", "Cámara", "Joystick" };
+        static readonly Color s_azul = new Color(0.3f, 0.6f, 1f);
+        static readonly Color s_rojo = new Color(0.95f, 0.3f, 0.3f);
+        static readonly Color s_naranja = new Color(1f, 0.6f, 0.2f);
+        static readonly Color s_gris = new Color(0.45f, 0.45f, 0.45f);
 
-        [SerializeField] int cantidadBarras = 1000;
+        public override string Titulo => "05 · Observer";
+        public override bool MostrarRendimiento => false;
+        public override string Explicacion => $"Golpes recibidos: <b>{_golpes}</b>";
 
-        readonly Jugador _jugador = new Jugador();
-        readonly List<BarraDeVida> _barras = new List<BarraDeVida>();
-        float _proximoGolpe, _proximoConteo;
-        int _llamadas, _llamadasPorSegundo;
+        readonly List<Sistema> _sistemas = new List<Sistema>();
+        readonly List<GameObject> _carteles = new List<GameObject>();
+        Jugador _jugador;
+        JugadorMalo _jugadorMalo;
+        GameObject _cuboJugador;
+        float _proximoGolpe, _proximoSistema, _ultimoGolpe;
+        int _golpes;
 
         void Start()
         {
-            int lado = Mathf.CeilToInt(Mathf.Sqrt(cantidadBarras));
-            for (int i = 0; i < cantidadBarras; i++)
-            {
-                float x = i % lado - lado / 2f, z = i / lado;
-                float altura = 2f + 2f * Mathf.PerlinNoise(x * 0.15f + 50f, z * 0.15f);
-                Color color = Color.Lerp(new Color(0.2f, 0.6f, 1f), new Color(0.6f, 0.3f, 1f), Mathf.Floor(z / lado * 6f) / 6f);
-                GameObject cubo = Pintura.Crear(PrimitiveType.Cube, "Barra", new Vector3(x, 0, z), Vector3.one, color);
-                _barras.Add(new BarraDeVida(_jugador, cubo.transform, altura));
-            }
-            Pintura.UbicarCamara(new Vector3(0, lado * 0.8f, -lado * 0.6f), new Vector3(0, 0, lado * 0.45f));
-            _proximoGolpe = _proximoConteo = Time.time + 1f;
-            if (modoBueno) OnModoCambiado();
+            Pintura.UbicarCamara(new Vector3(0, 0, -9), Vector3.zero);
+            Camera.main.orthographic = true;
+            Camera.main.orthographicSize = 4.7f;
+            Camera.main.clearFlags = CameraClearFlags.SolidColor;
+            Camera.main.backgroundColor = new Color(0.13f, 0.16f, 0.22f);
+
+            _cuboJugador = Pintura.Crear(PrimitiveType.Cube, "Jugador", new Vector3(0, 1.2f, 0), Vector3.one * 2f, s_azul);
+            Pintura.Escribir(_cuboJugador.transform, "100");
+            CrearCartel("Jugador", new Vector3(0, -0.2f, 0));
+            Reiniciar();
         }
 
         protected override void Update()
         {
             base.Update(); // maneja la tecla Espacio
 
-            using (s_marcador.Auto())
-            {
-                if (Time.time >= _proximoGolpe)
-                {
-                    _proximoGolpe += 1f;
-                    _jugador.RecibirDanio(20);              // en modo BUENO, esto avisa a las barras
-                    if (modoBueno) _llamadas += _barras.Count;
-                }
-                if (!modoBueno) PreguntarTodas();
-            }
+            _proximoSistema -= Time.deltaTime;
+            if (_proximoSistema <= 0 && _sistemas.Count < s_nombres.Length) LlegaUnSistema();
 
-            if (Time.time >= _proximoConteo)
+            _proximoGolpe -= Time.deltaTime;
+            if (_proximoGolpe <= 0) Golpear();
+
+            Dibujar();
+        }
+
+        void Golpear()
+        {
+            _proximoGolpe = SegundosEntreGolpes;
+            _ultimoGolpe = Time.time;
+            _golpes++;
+            if (modoBueno) _jugador.RecibirGolpe();
+            else _jugadorMalo.RecibirGolpe();
+
+            if (Vida() <= 0) Reiniciar();
+        }
+
+        void LlegaUnSistema()
+        {
+            _proximoSistema = SegundosEntreSistemas;
+            int lugar = _sistemas.Count;
+            var posicion = new Vector3(-4.8f + lugar * 3.2f, -2f, 0);
+
+            GameObject cubo = Pintura.Crear(PrimitiveType.Cube, s_nombres[lugar], posicion, Vector3.one * 1.6f, s_gris);
+            Pintura.Escribir(cubo.transform, "0");
+            _carteles.Add(CrearCartel(s_nombres[lugar], posicion + Vector3.down * 1.3f));
+
+            Sistema sistema = cubo.AddComponent<Sistema>();
+            _sistemas.Add(sistema);
+
+            if (modoBueno) sistema.Suscribirse(_jugador);       // se anota solo
+            else if (lugar == 0) _jugadorMalo.barra = sistema;  // el jugador solo conoce a la barra
+        }
+
+        int Vida()
+        {
+            if (modoBueno) return _jugador.vida;
+            return _jugadorMalo.vida;
+        }
+
+        // ---- De acá para abajo es solo dibujo y reinicio: no hace falta leerlo ----
+
+        void Dibujar()
+        {
+            Mostrar(_cuboJugador, Vida(), Time.time - _ultimoGolpe < SegundosEncendido ? s_rojo : s_azul);
+            foreach (Sistema sistema in _sistemas)
             {
-                _proximoConteo += 1f;
-                _llamadasPorSegundo = _llamadas;
-                _llamadas = 0;
+                bool encendido = sistema.vecesQueReacciono > 0 && Time.time - sistema.ultimaReaccion < SegundosEncendido;
+                Mostrar(sistema.gameObject, sistema.vecesQueReacciono, encendido ? s_naranja : s_gris);
             }
         }
 
-        void PreguntarTodas()
+        static void Mostrar(GameObject cubo, int numero, Color color)
         {
-            // Equivale a que cada barra tenga su propio Update preguntando "¿cambió la vida?".
-            foreach (BarraDeVida barra in _barras) barra.Preguntar();
-            _llamadas += _barras.Count;
+            cubo.GetComponentInChildren<TextMesh>().text = numero.ToString();
+            Pintura.Pintar(cubo.GetComponent<Renderer>(), color);
         }
 
-        protected override void OnModoCambiado()
+        static GameObject CrearCartel(string texto, Vector3 posicion)
         {
-            foreach (BarraDeVida barra in _barras)
-            {
-                if (modoBueno) barra.Suscribirse();
-                else barra.Desuscribirse();
-            }
-            _llamadas = _llamadasPorSegundo = 0;
-            _proximoConteo = Time.time + 1f;
+            var cartel = new GameObject("Cartel " + texto);
+            cartel.transform.position = posicion;
+            Pintura.Escribir(cartel.transform, texto);
+            cartel.GetComponentInChildren<TextMesh>().color = Color.white;
+            return cartel;
         }
 
-        void OnDestroy()
+        protected override void OnModoCambiado() => Reiniciar();
+
+        void Reiniciar()
         {
-            foreach (BarraDeVida barra in _barras) barra.Desuscribirse();
+            foreach (Sistema sistema in _sistemas) Destroy(sistema.gameObject);
+            foreach (GameObject cartel in _carteles) Destroy(cartel);
+            _sistemas.Clear();
+            _carteles.Clear();
+
+            _jugador = new Jugador();
+            _jugadorMalo = new JugadorMalo();
+            _golpes = 0;
+            _ultimoGolpe = -1f;
+            _proximoGolpe = SegundosEntreGolpes;
+            LlegaUnSistema();
         }
     }
 }
